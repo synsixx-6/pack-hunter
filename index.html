@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pack Hunter</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--a:#f5c518;--b:#2a6fdb;--bg:#17161a;--card:#222126;--line:#34323a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Figtree,sans-serif;color:#f3f1ec;background:var(--bg)}
+main{max-width:880px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px 100px}
+h1,h2{font-family:'Bricolage Grotesque',sans-serif;line-height:1.1;letter-spacing:-.01em}h1{font-size:34px;margin:4px 0 14px}h2{font-size:20px;margin:28px 0 8px}
+nav{position:fixed;inset:auto 0 0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}
+nav button{flex:1;background:none;border-radius:0;color:#99969f;padding:15px 2px;font-size:13px}nav .on{color:var(--a);box-shadow:inset 0 2px var(--a)}
+button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--card);color:inherit}
+button{cursor:pointer;font-weight:600}.p{background:var(--a);border-color:var(--a);color:#16151a}button:disabled{opacity:.4}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;background:var(--b);border-radius:18px;padding:18px 4px 0 20px;overflow:hidden}
+.hero h1{color:#fff;margin:0 0 20px;text-shadow:0 2px 8px #0008}.hero img{width:52%;max-width:240px;margin-bottom:-8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:14px}.stats b{display:block;font:600 26px 'Bricolage Grotesque'}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;margin:12px 0}
+.g img{width:100%;border-radius:6px;display:block}.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px;text-align:center;cursor:pointer}
+.pack{border:0;border-radius:2px;padding:22px 10px;min-height:170px;border-top:9px dashed #ffffff55;border-bottom:9px dashed #ffffff55;background:linear-gradient(165deg,var(--b),#1d1c22 75%)}.pack img{max-height:60px;object-fit:contain;margin-bottom:12px}
+.miss img{opacity:.18;filter:grayscale(1)}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}progress{width:100%;accent-color:var(--a)}
+dialog{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:14px;max-width:94vw;width:420px;text-align:center}dialog::backdrop{background:#000d}
+dialog>img{width:100%;max-width:300px}.flip{animation:f .45s}@keyframes f{from{transform:rotateY(90deg)}}
+.t2{filter:drop-shadow(0 0 8px var(--a))}.t3,.t4{filter:drop-shadow(0 0 18px var(--b));animation:f .8s}.t5,.t6,.t7{filter:drop-shadow(0 0 28px gold);animation:f 1.2s}
+@media(min-width:760px){nav{inset:0 auto 0 0;width:170px;flex-direction:column;border-top:0;border-right:1px solid var(--line)}nav button{flex:0;text-align:left;padding:14px 20px}nav .on{box-shadow:inset 3px 0 var(--a)}body{padding-left:170px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body><main id="m"><h2>Pack Hunter needs a web browser</h2><p>If this message stays, this viewer is not running the app. Open it in Chrome, Safari or Edge from a web address.</p></main><nav id="n"></nav><dialog id="d"></dialog>
+<script>
+onerror=e=>{document.getElementById('m').insertAdjacentHTML('afterbegin','<p>Something broke: '+e+'</p>')};
+const API='https://api.tcgdex.net/v2/en/',PK='https://pokeapi.co/api/v2/';
+const R=['Common','Uncommon','Rare','Double Rare','Ultra Rare','Illustration Rare','Special Illustration Rare','Hyper Rare'],VAL=[2,5,15,30,50,75,125,150];
+const ODDS=[0,0,70,15,6,5.5,2,1.5],PRICE={base:1000,gym:1000,neo:1500,ecard:2500,ex:2000,dp:1200,pl:1200,hgss:1200,bw:900,xy:900};
+const TYPES={fire:['#ff6a2b','#c81e1e'],water:['#3ba7ff','#1746a2'],grass:['#4fd16a','#146b3a'],electric:['#ffd52e','#2a8cff'],psychic:['#ff6fae','#7a2ea8'],ghost:['#a970ff','#4b1d78'],dark:['#d9b44a','#3a3a55'],dragon:['#2fd39a','#14594a'],ice:['#8fe3f0','#3b7fae'],fairy:['#ff9fd0','#a8528a'],steel:['#a9bccb','#52687a'],fighting:['#e2604a','#7c2d20'],poison:['#c06ad6','#5b2475'],ground:['#d9a65a','#7a5424'],rock:['#c4b27a','#6b5c30'],bug:['#a8c93a','#55701a'],flying:['#9db4ff','#4a5ab0'],normal:['#d6c9b0','#746a58']};
+let S={coins:500,left:5,day:'',inv:{},opened:0,sold:0,earned:0,spent:0,auto:true,mute:false,skip:false};
+try{Object.assign(S,JSON.parse(localStorage.ph||'{}'))}catch(e){}
+const $=s=>document.querySelector(s),m=$('#m'),d=$('#d'),C={};
+const save=()=>{try{localStorage.ph=JSON.stringify(S)}catch(e){alert('Storage is full or blocked. Progress is not being saved.')}};
+const get=async u=>{if(C[u])return C[u];const r=await fetch(u);if(!r.ok)throw Error(r.status);return C[u]=await r.json()};
+const tier=r=>{r=(r||'').toLowerCase();return /hyper|secret/.test(r)?7:/special ill/.test(r)?6:/illustration/.test(r)?5:/ultra/.test(r)?4:/double/.test(r)?3:/uncommon/.test(r)?1:/common|none/.test(r)?0:2};
+const art=(c,q='low')=>c.img?c.img+'/'+q+'.webp':'';
+const pic=c=>c.img?`<img loading="lazy" src="${art(c)}" alt="${c.name}">`:`<p>${c.name}<br>No image yet</p>`;
+function day(){const t=new Date().toDateString();if(S.day!==t){S.day=t;S.left=5;save()}}
+function theme(){const t=TYPES[S.theme||S.type]||['#f5c518','#2a6fdb'];document.documentElement.style.setProperty('--a',t[0]);document.documentElement.style.setProperty('--b',t[1])}
+const price=c=>{const t=c.pricing&&c.pricing.tcgplayer;if(!t)return 0;const v=t.normal||t.holofoil||t['reverse-holofoil'];return v&&v.marketPrice||0};
+async function setCards(id){
+ const k='ph_'+id;try{if(localStorage[k])return JSON.parse(localStorage[k])}catch(e){}
+ const s=await get(API+'sets/'+id),out=[];
+ for(let i=0;i<s.cards.length;i+=20){
+  m.querySelector('#st')&&(m.querySelector('#st').textContent=`Fetching cards ${i}/${s.cards.length}`);
+  out.push(...await Promise.all(s.cards.slice(i,i+20).map(async b=>{const c=await get(API+'cards/'+b.id).catch(()=>null);return c&&{price:price(c),id:c.id,no:c.localId,name:c.name,img:c.image,r:c.rarity,t:tier(c.rarity),set:s.id,sn:s.name,sym:s.symbol,total:s.cardCount.total}})));
+ }
+ const ok=out.filter(Boolean);if(ok.length<s.cards.length*.9)throw Error('incomplete');
+ try{localStorage[k]=JSON.stringify(ok)}catch(e){}return ok}
+function draw(all,old){
+ const pick=a=>a[Math.random()*a.length|0],used=new Set();
+ const take=f=>{let p=all.filter(c=>f(c.t)&&!used.has(c.id));if(!p.length)p=all.filter(c=>!used.has(c.id));const c=pick(p);used.add(c.id);return c};
+ const out=[];for(let i=0;i<(old?7:4);i++)out.push(take(t=>t==0));for(let i=0;i<3;i++)out.push(take(t=>t==1));
+ if(!old){out.push(take(t=>t<3),take(t=>t<3))}
+ const have=ODDS.map((w,i)=>all.some(c=>c.t==i)?w:0);let x=Math.random()*have.reduce((a,b)=>a+b),i=0;while((x-=have[i])>0)i++;
+ out.push(take(t=>t==i));return out}
+function sell(id,n){const e=S.inv[id];n=Math.min(n,e.n-1);if(n<1)return 0;const v=n*VAL[e.c.t];e.n-=n;S.coins+=v;S.earned+=v;S.sold+=n;return v}
+let busy=false;
+async function open_(id,old,price){
+ if(busy)return;day();if(old?S.coins<price:S.left<1)return;busy=true;
+ try{const all=await setCards(id);if(!all.length)throw 0;
+  const cards=draw(all,old);if(old){S.coins-=price;S.spent+=price}else S.left--;
+  let earned=0;const res=cards.map(c=>{const isNew=!S.inv[c.id];if(isNew)S.inv[c.id]={c,n:1,at:Date.now()};else{S.inv[c.id].n++;if(S.auto)earned+=sell(c.id,1)}return{c,isNew}});
+  S.opened++;save();reveal(res,earned,id,old,price)
+ }catch(e){alert('Card data is unavailable. Check your connection and try again. Nothing was used.')}
+ busy=false;render()}
+function beep(t){if(S.mute)return;const a=beep.a||(beep.a=new AudioContext()),o=a.createOscillator(),g=a.createGain();o.frequency.value=300+t*110;g.gain.setValueAtTime(.08,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.3);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.3)}
+function reveal(res,earned,id,old,price){
+ let i=-1;const sum=()=>{const best=[...res].sort((a,b)=>b.c.t-a.c.t)[0].c,have=Object.values(S.inv).filter(e=>e.c.set==id).length;
+  d.innerHTML=`<h2>Your pulls</h2><p>Best: ${best.name}. ${res.filter(x=>x.isNew).length} new, ${res.filter(x=>!x.isNew).length} duplicates, ${earned} coins earned.<br>Set progress ${have}/${best.total}</p><div class="g">${res.map(x=>`<div>${pic(x.c)}<small>${x.isNew?'New':'Duplicate'}</small></div>`).join('')}</div><button class="p" id="ag">Open another</button> <button id="x">Done</button>`;
+  $('#x').onclick=()=>d.close();$('#ag').disabled=old?S.coins<price:!S.left;$('#ag').onclick=()=>{d.close();open_(id,old,price)}};
+ const next=()=>{if(++i>=res.length)return sum();const {c,isNew}=res[i];beep(c.t);
+  d.innerHTML=`<p>${i+1} of ${res.length}${i==res.length-1?', final card':''}</p><img class="flip t${c.t}" src="${art(c,'high')}" alt="${c.name}"><h2>${c.name}</h2><p>${c.r}${isNew?', new!':''}</p><button class="p" id="nx">Next card</button> <button id="sk">Skip</button>`;
+  $('#nx').onclick=next;$('#sk').onclick=sum};
+ d.innerHTML=`<h2>${res[0].c.sn}</h2><button class="p" id="go" style="padding:90px 40px">Tap to tear open</button>`;$('#go').onclick=next;d.showModal();if(S.skip)sum()}
+let tab='Home',F={q:'',set:'',r:'',sort:'new',list:false};
+const go=t=>{tab=t;render()};
+async function render(){
+ day();theme();if(!S.fav)return onboard();
+ const E=Object.values(S.inv),uniq=E.length,total=E.reduce((a,e)=>a+e.n,0),sets=[...new Map(E.map(e=>[e.c.set,e.c])).values()],all=sets.reduce((a,c)=>a+c.total,0),pct=all?(uniq/all*100).toFixed(1):0;
+ $('#n').innerHTML=['Home','Packs','Collection','Vintage','Profile'].map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('');
+ const h=Math.floor((new Date().setHours(24,0,0,0)-Date.now())/6e4),reset=`${h/60|0}h ${h%60}m`;
+ const tiles=a=>`<div class="g">${a.map(e=>`<div class="tile" onclick="card('${e.c.id}')">${pic(e.c)}<small>${e.fav?'★ ':''}${e.c.name}<br>${F.list?`${e.c.sn} #${e.c.no}<br>${e.c.r}<br>`:''}×${e.n}</small></div>`).join('')}</div>`;
+ if(tab=='Home')m.innerHTML=`<div class="hero"><h1>${S.fav}’s<br>pack hunt</h1><img src="${S.art}" alt="${S.fav}"></div><div class="stats"><div><b>${S.left}</b>free packs</div><div><b>${S.coins}</b>coins</div><div><b>${uniq}</b>cards</div></div><p>New packs in ${reset}. ${S.opened} opened so far, ${pct}% of your sets collected.</p><div class="row"><button class="p" onclick="go('Packs')">Open packs</button><button onclick="go('Vintage')">Vintage shop</button></div><h2>Recent cards</h2>${tiles([...E].sort((a,b)=>b.at-a.at).slice(0,4))}<h2>Best pulls</h2>${tiles([...E].sort((a,b)=>b.c.t-a.c.t).slice(0,4))}`;
+ if(tab=='Packs'||tab=='Vintage'){const old=tab=='Vintage';
+  m.innerHTML=`<h1>${tab}</h1><p>${old?S.coins+' coins':S.left+' free packs, resets in '+reset}</p><p id="st">Loading sets…</p><div class="g" id="l"></div><p><small>Odds are simulated, not official. Last slot: ${R.slice(2).map((r,i)=>r+' '+ODDS[i+2]+'%').join(', ')} (rarities a set lacks are excluded).</small></p>`;
+  try{const ser=old?Object.keys(PRICE):['me','sv'];const data=await Promise.all(ser.map(x=>get(API+'series/'+x).catch(()=>null)));
+   if(tab!=(old?'Vintage':'Packs'))return;const l=$('#l');
+   data.forEach((s,k)=>s&&[...s.sets].reverse().forEach(x=>{const price=PRICE[ser[k]],have=E.filter(e=>e.c.set==x.id).length,b=document.createElement('button');b.className='tile pack';b.disabled=old?S.coins<price:!S.left;
+    b.innerHTML=`${x.logo?`<img src="${x.logo}.webp" alt="">`:''}${x.name}<br><small>${have}/${x.cardCount.total}${old?'<br>'+price+' coins':''}</small>`;b.onclick=()=>open_(x.id,old,price);l.append(b)}));
+   $('#st').textContent=l.children.length?'Tap a set to open a pack.':'Sets are unavailable right now.'}catch(e){$('#st').textContent='Sets are unavailable right now.'}}
+ if(tab=='Collection'){
+  m.innerHTML=`<h1>Binder</h1><p>${uniq} unique, ${total} total, ${total-uniq} duplicates, ${sets.length} sets, ${pct}% complete</p><progress value="${pct}" max="100"></progress><div class="row"><input id="q" placeholder="Search name" value="${F.q}"><select id="set"><option value="">All sets</option>${sets.map(c=>`<option value="${c.set}">${c.sn}</option>`).join('')}</select><select id="r"><option value="">All rarities</option>${R.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select><select id="sort"><option value="new">Newest</option><option value="az">A to Z</option><option value="rare">Rarity</option></select><button id="v">${F.list?'Grid':'Details'}</button></div><div id="l"></div>`;
+  const list=async()=>{let a=E.filter(e=>e.c.name.toLowerCase().includes(F.q.toLowerCase())&&(!F.set||e.c.set==F.set)&&(F.r===''||e.c.t==F.r));
+   a.sort((x,y)=>F.sort=='az'?x.c.name.localeCompare(y.c.name):F.sort=='rare'?y.c.t-x.c.t:y.at-x.at);
+   let html=a.length?tiles(a):'<p>No cards here yet. Open a pack to start.</p>';
+   if(F.set){const c=await setCards(F.set),miss=c.filter(x=>!S.inv[x.id]);html=`<p>${c.length-miss.length}/${c.length} collected, ${miss.length} missing${miss.length?'':'. Set complete! 🏆'}<br><small>${R.map((r,i)=>{const p=c.filter(x=>x.t==i);return p.length?`${r} ${p.filter(x=>S.inv[x.id]).length}/${p.length}`:''}).filter(Boolean).join(', ')}</small></p>`+html+`<h2>Missing</h2><div class="g miss">${miss.map(pic).join('')}</div>`}
+   $('#l')&&($('#l').innerHTML=html)};
+  ['q','set','r','sort'].forEach(k=>{$('#'+k).value=F[k];$('#'+k).oninput=e=>{F[k]=e.target.value;list()}});$('#v').onclick=()=>{F.list=!F.list;render()};list()}
+ if(tab=='Profile'){const best=[...E].sort((a,b)=>b.c.t-a.c.t)[0];
+  m.innerHTML=`<h1>Profile</h1><p>Favorite: ${S.fav}<br>Packs opened: ${S.opened}<br>Cards: ${total} (${uniq} unique)<br>Duplicates sold: ${S.sold}<br>Coins earned ${S.earned}, spent ${S.spent}, balance ${S.coins}<br>Best pull: ${best?best.c.name+' ('+best.c.r+')':'none yet'}<br>Completion: ${pct}%<br>Daily reset in ${reset}</p>${[['auto','Auto-sell duplicates'],['mute','Mute sound'],['skip','Skip reveal animations']].map(([k,l])=>`<p><label><input type="checkbox" ${S[k]?'checked':''} onchange="S.${k}=this.checked;save()"> ${l}</label></p>`).join('')}<div class="row"><select onchange="S.theme=this.value;save();theme()"><option value="">Theme: match favorite</option>${Object.keys(TYPES).map(t=>`<option ${S.theme==t?'selected':''}>${t}</option>`).join('')}</select><button onclick="onboard()">Change favorite</button></div>`}
+}
+function card(id){const e=S.inv[id],c=e.c;d.innerHTML=`<img src="${art(c,'high')}" alt="${c.name}"><h2>${c.name}</h2><p>${c.sn} ${c.sym?`<img src="${c.sym}.webp" height="18" alt="">`:''} #${c.no}<br>${c.r}, owned ×${e.n}, sells for ${VAL[c.t]} coins<br>${c.price?`TCGplayer market price when fetched: $${c.price.toFixed(2)}<br>`:''}Acquired ${new Date(e.at).toLocaleDateString()}</p><button class="p" id="s" ${e.n<2?'disabled':''}>Sell one duplicate</button> <button id="f">${e.fav?'Unfavorite':'Favorite'}</button> <button id="x">Close</button>`;
+ $('#s').onclick=()=>{sell(id,1);save();card(id);render()};$('#f').onclick=()=>{e.fav=!e.fav;save();card(id);render()};$('#x').onclick=()=>d.close();d.open||d.showModal()}
+async function onboard(){
+ $('#n').innerHTML='';m.innerHTML='<h1>What is your favorite Pokémon?</h1><input id="q" placeholder="Search by name"><div class="g" id="l">Loading…</div><button id="more">Show more Pokémon</button>';let lim=60;
+ try{const all=(await get(PK+'pokemon?limit=1025')).results.map((p,i)=>({name:p.name,id:i+1,art:`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${i+1}.png`}));
+  const show=()=>{$('#l').innerHTML='';all.filter(p=>p.name.includes($('#q').value.toLowerCase())).slice(0,lim).forEach(p=>{const b=document.createElement('button');b.className='tile';b.innerHTML=`<img loading="lazy" src="${p.art}" alt="">${p.name}`;
+   b.onclick=async()=>{let t='normal';try{t=(await get(PK+'pokemon/'+p.id)).types[0].type.name}catch(e){}S.fav=p.name[0].toUpperCase()+p.name.slice(1);S.art=p.art;S.type=t;save();go('Home')};$('#l').append(b)})};
+  $('#q').oninput=show;$('#more').onclick=()=>{lim+=60;show()};show()}catch(e){$('#l').textContent='Could not load Pokémon. Check your connection and reload.'}}
+render();
+</script></body></html>
